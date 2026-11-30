@@ -34,6 +34,7 @@ const signal = (over: Partial<Signal>): Signal => ({
   tags: [],
   status: "triage",
   statusNote: "",
+  questionUrl: "",
   appliedUrl: "",
   appliedKind: null,
   appliedAt: null,
@@ -89,6 +90,22 @@ describe("schemas", () => {
     ).toEqual(["note"]);
     expect(
       TriageInput.safeParse({ decision: "dismiss", note: "a one-off" }).success
+    ).toBe(true);
+  });
+  it("needs the question that will settle it to defer", () => {
+    expect(failedFields(TriageInput.safeParse({ decision: "defer" }))).toEqual([
+      "questionUrl",
+    ]);
+    expect(
+      failedFields(
+        TriageInput.safeParse({ decision: "defer", questionUrl: "later" })
+      )
+    ).toEqual(["questionUrl"]);
+    expect(
+      TriageInput.safeParse({
+        decision: "defer",
+        questionUrl: "https://brierbook.example/q/7",
+      }).success
     ).toBe(true);
   });
   it("needs a URL and a kind to apply", () => {
@@ -174,14 +191,26 @@ describe("buildBrief", () => {
     createdAt: "2026-12-01T00:00:00.000Z",
   });
   const fresh = signal({ id: 5 });
+  const unsure = signal({
+    id: 6,
+    status: "pending",
+    questionUrl: "https://brierbook.example/q/7",
+  });
   const edges = [{ fromId: 2, toId: 1, createdAt: "2026-12-08T00:00:00.000Z" }];
-  const b = buildBrief([root, again, waiting, older, fresh], edges, now);
+  const b = buildBrief(
+    [root, again, waiting, older, fresh, unsure],
+    edges,
+    now
+  );
 
   it("shows a fix the miss came back after", () => {
     expect(b.ineffective.map((s) => s.id)).toEqual([1]);
   });
   it("leaves recurrences out of triage (they are sorted on their root)", () => {
     expect(b.triage.map((s) => s.id)).toEqual([5]);
+  });
+  it("lists signals waiting on a question apart from triage", () => {
+    expect(b.pending.map((s) => s.id)).toEqual([6]);
   });
   it("lists accepted signals oldest first", () => {
     expect(b.accepted.map((s) => s.id)).toEqual([4, 3]);

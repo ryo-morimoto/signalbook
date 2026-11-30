@@ -207,6 +207,7 @@ export const updateSignal = async (
 const STATUS_OF = {
   accept: "accepted",
   dismiss: "dismissed",
+  defer: "pending",
   reset: "triage",
 } as const;
 
@@ -220,14 +221,21 @@ export const triageSignal = async (
     return null;
   }
   const status = STATUS_OF[input.decision];
+  // The question link stays after the signal is settled: it shows how it was decided.
+  const questionUrl =
+    input.decision === "defer" ? input.questionUrl : before.questionUrl;
   await db
     .update(signals)
-    .set({ status, statusNote: input.note, updatedAt: now() })
+    .set({ status, statusNote: input.note, questionUrl, updatedAt: now() })
     .where(eq(signals.id, id));
-  await record(id, actor, input.decision, {
+  const change: Change = {
     status: { from: before.status, to: status },
     note: input.note,
-  });
+  };
+  if (input.decision === "defer") {
+    change.questionUrl = questionUrl;
+  }
+  await record(id, actor, input.decision, change);
   return await signalOf(id);
 };
 

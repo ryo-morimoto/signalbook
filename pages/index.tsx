@@ -1,94 +1,41 @@
 import { Link, action } from "@void/react";
-import { useState } from "react";
 
 import type { Signal } from "../src/core/schema";
+import { Judge } from "../src/web/judge";
 import { Shell, SignalRow } from "../src/web/shell";
 import type { Props } from "./index.server";
 
-// A signal waiting to be sorted: accept it, or dismiss it with a reason.
-const Triage = ({ s }: { s: Signal }) => {
-  const [busy, setBusy] = useState(false);
-  const [why, setWhy] = useState("");
-  const [dismissing, setDismissing] = useState(false);
-  const send = async (decision: "accept" | "dismiss") => {
-    setBusy(true);
-    await action("/?triage", {
-      method: "POST",
-      data: { id: s.id, decision, note: decision === "dismiss" ? why : "" },
-    });
-    setBusy(false);
-  };
-  const run = (decision: "accept" | "dismiss") => {
-    send(decision).catch(() => {
-      setBusy(false);
-    });
-  };
-  return (
-    <article className="card">
-      <Link href={`/s/${s.id}`} className="title">
-        {s.summary}
-      </Link>
-      <div className="meta">
-        <span>{s.source}</span>
-        {s.sourceUrl !== "" && <a href={s.sourceUrl}>source</a>}
-        {s.tags.map((t) => (
-          <span className="tag" key={t}>
-            {t}
-          </span>
-        ))}
-      </div>
-      {s.context.length > 0 && (
-        <details>
-          <summary>context</summary>
-          <p className="context">{s.context}</p>
-        </details>
-      )}
-      {dismissing ? (
-        <div className="row" style={{ marginTop: 10 }}>
-          <input
-            value={why}
-            placeholder="why not: a wrong critique, a one-off, …"
-            aria-label="Why dismiss"
-            onChange={(e) => {
-              setWhy(e.target.value);
-            }}
-          />
-          <button
-            type="button"
-            disabled={busy || why.trim() === ""}
-            onClick={() => {
-              run("dismiss");
-            }}
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : (
-        <div className="row" style={{ marginTop: 10 }}>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              run("accept");
-            }}
-          >
-            Act on it
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setDismissing(true);
-            }}
-          >
-            Not this one
-          </button>
-        </div>
-      )}
-    </article>
-  );
-};
+// A signal waiting to be judged: was it really off?
+const Triage = ({ s }: { s: Signal }) => (
+  <article className="card">
+    <Link href={`/s/${s.id}`} className="title">
+      {s.summary}
+    </Link>
+    <div className="meta">
+      <span>{s.source}</span>
+      {s.sourceUrl !== "" && <a href={s.sourceUrl}>source</a>}
+      {s.tags.map((t) => (
+        <span className="tag" key={t}>
+          {t}
+        </span>
+      ))}
+    </div>
+    {s.context.length > 0 && (
+      <details>
+        <summary>context</summary>
+        <p className="context">{s.context}</p>
+      </details>
+    )}
+    <Judge
+      submit={async (decision, note, questionUrl) => {
+        await action("/?triage", {
+          method: "POST",
+          data: { id: s.id, decision, note, questionUrl },
+        });
+      }}
+    />
+  </article>
+);
 
 const Section = ({
   title,
@@ -116,6 +63,7 @@ const Section = ({
 export default function Home({
   ineffective,
   triage,
+  pending,
   accepted,
   recurred,
   days,
@@ -145,11 +93,11 @@ export default function Home({
           ))}
         </>
       )}
-      <h2>To sort</h2>
+      <h2>Was it off?</h2>
       {triage.length === 0 ? (
         <p className="note">
-          Nothing to sort. Tell your agent when something you put out comes back
-          off the mark.
+          Nothing to judge. Tell your agent when your work gets a critique, a
+          failing check or a later fix.
         </p>
       ) : (
         triage.map((s) => <Triage s={s} key={s.id} />)
@@ -158,6 +106,11 @@ export default function Home({
         title="To act on"
         empty="Nothing accepted and waiting for a fix."
         list={accepted}
+      />
+      <Section
+        title="Can't tell yet"
+        empty="Nothing waiting on a question."
+        list={pending}
       />
       <Section
         title={`Came back in the last ${days} days`}

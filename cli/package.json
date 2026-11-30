@@ -1,7 +1,7 @@
 {
   "name": "signalbook",
   "version": "0.1.0",
-  "description": "Agent-native book of error signals: catch what your work gets back, act on it, see what recurs.",
+  "description": "Agent-native book of feedback signals: catch what your work gets back, judge it, fix the real misses, see what recurs.",
   "keywords": [
     "agent",
     "cli",

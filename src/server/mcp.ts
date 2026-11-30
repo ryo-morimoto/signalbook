@@ -30,20 +30,22 @@ import {
 } from "./store";
 import type { Result } from "./store";
 
-const INSTRUCTIONS = `signalbook is the user's book of error signals: things they put out (code, docs, writing, research) that came back off the mark. Its purpose is to turn output into quality: catch each signal, act on it, and see whether the same miss comes back.
+const INSTRUCTIONS = `signalbook is the user's book of feedback signals: claims or signs that something they put out (code, docs, writing, research) was off. A review comment, a colleague's remark, a reader's reply, a failing check, a later fix or revert, a doubt the user had. A signal is a claim, not a verdict: whether it really was off is decided at triage. Its purpose is to turn output into quality: catch each signal, judge it, act on the real ones, and see whether the same miss comes back.
 
-A signal goes in only if the same miss could happen again. Leave out one-off slips fixed on the spot. Describe the work, never the person ("the retry loop swallowed the timeout", not "I was careless").
+Describe the work, never the person ("the review says the retry loop swallows the timeout", not "I was careless"). For work signals, keep confidential details out of the summary: describe the shape and leave internal URLs as links only.
 
-When the user mentions feedback, a correction, a mistake, "next time" or "again" (a review comment, a colleague's remark, a reader's reply, a bug found later, a revert):
+When the user mentions feedback, a critique, a correction, a mistake, "next time" or "again":
 1. Ask in one line whether to record it, unless they already asked you to.
 2. Call similar_signals with the gist. If one reads like the same miss, ask "is this a recurrence of #N?".
-3. Call add_signal: summary (what was off, one or two lines), source, sourceUrl (where it was said), artifactUrl (what was off), context (repo, issue, situation). If it recurs, call link_recurrence.
-4. Propose how to sort it (accept, or dismiss with a reason: a wrong critique, a one-off) and one place to act on it, strongest first: a check (hook, lint, test, CI) > an instruction (CLAUDE.md, a skill; only for what differs from the default) > a procedure (a checklist). "Be careful" is not a fix; leave the signal accepted until a real one is found.
-5. Never act on it silently. Make the change as a commit or PR, and after the user approves, call apply_signal with its URL and kind.
+3. Call add_signal: summary (what was said or seen to be off, one or two lines), source, sourceUrl (where it was said), artifactUrl (what it is about), context. If it recurs, call link_recurrence.
+4. Help the user judge it (triage_signal):
+   - accept: it was off, and the same miss could happen again.
+   - dismiss, with the reason: it was not off (a wrong critique), or a one-off fixed on the spot.
+   - defer: nobody can tell yet. Treat the critique as a prediction: create a question in brierbook ("Will <the claimed consequence> happen by <date>?", tagged "critic:<who>" and "signal:<id>") and defer with its URL. When the question resolves, accept or dismiss accordingly.
+5. For an accepted signal, propose one fix, strongest first: a check (hook, lint, test, CI) > an instruction (CLAUDE.md, a skill; only for what differs from the default) > a procedure (a checklist). "Be careful" is not a fix; leave it accepted until a real one is found.
+6. Never act silently. Make the change as a commit or PR, and after the user approves, call apply_signal with its URL and kind.
 
-When the user asks for the week's signals, call brief and read "ineffective" first (applied, yet the miss came back: make the fix one step stronger), then triage, accepted and recurred.
-
-For work signals, keep confidential details out of the summary: describe the shape of the miss and leave internal URLs as links only.`;
+When the user asks for the week's signals, call brief and read "ineffective" first (applied, yet the miss came back: make the fix one step stronger), then triage, pending (check each linked question), accepted and recurred.`;
 
 const text = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
@@ -75,7 +77,7 @@ export const buildServer = (author: Author): McpServer => {
     {
       title: "Find similar signals",
       description:
-        "Before recording a signal, find earlier signals (the first of each chain) that read like the same miss. Returns matches with a 0..1 score.",
+        "Before recording a signal, find earlier signals (the first of each chain) that read like the same claim. Returns matches with a 0..1 score.",
       inputSchema: SimilarQuery,
       annotations: { readOnlyHint: true },
     },
@@ -87,7 +89,7 @@ export const buildServer = (author: Author): McpServer => {
     {
       title: "Record a signal",
       description:
-        "Record something the user put out that came back off the mark, with where it was said (sourceUrl) and what was off (artifactUrl). Only if the same miss could happen again. Call similar_signals first.",
+        "Record a claim or sign that something the user put out was off (a review comment, a remark, a reader's reply, a failing check, a later fix), with where it was said (sourceUrl) and what it is about (artifactUrl). It is not a verdict; triage decides. Call similar_signals first.",
       inputSchema: NewSignal.omit({ createdBy: true }),
       outputSchema: Signal,
     },
@@ -102,7 +104,7 @@ export const buildServer = (author: Author): McpServer => {
     {
       title: "List signals",
       description:
-        "List signals, newest first. Filter by status (triage, accepted, applied, dismissed), source, tag and since (YYYY-MM-DD).",
+        "List signals, newest first. Filter by status (triage, pending, accepted, applied, dismissed), source, tag and since (YYYY-MM-DD).",
       inputSchema: ListQuery,
       annotations: { readOnlyHint: true },
     },
@@ -137,9 +139,9 @@ export const buildServer = (author: Author): McpServer => {
   server.registerTool(
     "triage_signal",
     {
-      title: "Sort a signal",
+      title: "Judge a signal",
       description:
-        'Record the user\'s decision: "accept" (worth acting on), "dismiss" (not; the note must say why, e.g. a wrong critique or a one-off) or "reset" (back to triage).',
+        'Record the user\'s judgment: "accept" (it was off and could happen again), "dismiss" (it was not off, or a one-off; the note must say why), "defer" (can\'t tell yet; questionUrl must link the brierbook question that will settle it) or "reset" (back to triage).',
       inputSchema: TriageInput.extend(Id.shape),
       outputSchema: Signal,
     },
@@ -175,7 +177,7 @@ export const buildServer = (author: Author): McpServer => {
     {
       title: "Weekly brief",
       description:
-        "The weekly review: ineffective fixes (read first), signals to sort, accepted signals not yet acted on (oldest first), and signals that recurred in the last `days` days.",
+        "The weekly review: ineffective fixes (read first), signals to judge, pending signals waiting on a brierbook question, accepted signals not yet acted on (oldest first), and signals that recurred in the last `days` days.",
       inputSchema: z.object({
         days: z.number().int().positive().optional(),
       }),

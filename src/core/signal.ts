@@ -53,6 +53,9 @@ export const buildBrief = (
     triage: all
       .filter((s) => s.status === "triage" && s.recursOf === null)
       .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    pending: roots
+      .filter((s) => s.status === "pending")
+      .toSorted((a, b) => a.updatedAt.localeCompare(b.updatedAt)),
     accepted: roots
       .filter((s) => s.status === "accepted")
       .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),

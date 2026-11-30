@@ -36,7 +36,7 @@ export const SignalRow = ({ s }: { s: Signal }) => (
     <Link href={`/s/${s.id}`}>{s.summary}</Link>
     <span className="count">
       {s.recurrences > 0 ? `×${s.recurrences + 1} · ` : ""}
-      {s.source} · {s.createdAt.slice(0, 10)}
+      {s.status} ·{s.source} · {s.createdAt.slice(0, 10)}
     </span>
   </li>
 );

@@ -21,19 +21,21 @@ import {
   Similar,
 } from "../../src/core/schema";
 
-const HELP = `signalbook — catch the signals your work gets back, act on them, see what recurs.
+const HELP = `signalbook — catch the feedback your work gets back, judge it, act on the real misses, see what recurs.
 
 Usage:
   signalbook add <summary> --source ${SOURCES.join("|")}
                  [--url SOURCE_URL] [--artifact URL] [--context TEXT|-] [--tag T]...
   signalbook add --json < signal.json
-  signalbook similar <text>                  earlier signals that read like the same miss
+  signalbook similar <text>                  earlier signals that read like the same claim
   signalbook ls [--status ${STATUSES.join("|")}] [--source S] [--tag T] [--since YYYY-MM-DD] [--limit N]
   signalbook show <id>                       with its recurrence chain and history
   signalbook edit <id> [--summary T] [--source S] [--url U] [--artifact U] [--context TEXT|-] [--tag T]...
                        (no flags: opens $EDITOR)
-  signalbook accept <id> [--note TEXT]       worth acting on
-  signalbook dismiss <id> --note TEXT        not worth acting on, and why
+  signalbook accept <id> [--note TEXT]       it was off, and could happen again
+  signalbook dismiss <id> --note TEXT        it was not off (or a one-off), and why
+  signalbook defer <id> <question-url> [--note TEXT]
+                                             can't tell yet; the brierbook question will settle it
   signalbook reset <id>                      back to triage
   signalbook apply <id> <url> --kind ${KINDS.join("|")} [--note TEXT]
   signalbook recur <id> <of>                 <id> is the same miss as <of>
@@ -175,6 +177,7 @@ const detail = (s: SignalDetail): string =>
   [
     `#${s.id} ${s.summary}`,
     `status:     ${s.status}${s.statusNote ? ` — ${s.statusNote}` : ""}`,
+    s.questionUrl ? `question:   ${s.questionUrl}` : null,
     `source:     ${s.source}${s.sourceUrl ? `  ${s.sourceUrl}` : ""}`,
     s.artifactUrl ? `artifact:   ${s.artifactUrl}` : null,
     s.appliedAt === null
@@ -201,7 +204,8 @@ const briefText = (b: Brief): string => {
       "fixed, but it came back — make the fix stronger",
       b.ineffective
     ),
-    ...section("to sort", b.triage),
+    ...section("to judge", b.triage),
+    ...section("can't tell yet — check the linked question", b.pending),
     ...section("to act on (oldest first)", b.accepted),
     ...section(`came back in the last ${b.days} days`, b.recurred),
   ];
@@ -299,7 +303,7 @@ const addCommand = async (run: Run): Promise<void> => {
     "/api/signals",
     input
   );
-  print(run, raw, () => `recorded #${s.id}  (to sort)`);
+  print(run, raw, () => `recorded #${s.id}  (to judge)`);
 };
 
 const similarCommand = async (run: Run): Promise<void> => {
@@ -391,7 +395,7 @@ const editCommand = async (run: Run): Promise<void> => {
   print(run, raw, () => line(s));
 };
 
-const DECISIONS = new Set(["accept", "dismiss", "reset"]);
+const DECISIONS = new Set(["accept", "dismiss", "defer", "reset"]);
 
 const triageCommand = async (run: Run): Promise<void> => {
   const decision = DECISIONS.has(run.cmd) ? run.cmd : fail("unknown decision");
@@ -400,7 +404,11 @@ const triageCommand = async (run: Run): Promise<void> => {
     Signal,
     "POST",
     `/api/signals/${idAt(run, 0)}/triage`,
-    { decision, note: run.o.note ?? "" }
+    {
+      decision,
+      note: run.o.note ?? "",
+      questionUrl: decision === "defer" ? (run.args[1] ?? "") : "",
+    }
   );
   print(run, raw, () => `#${s.id} ${s.status}`);
 };
@@ -460,6 +468,7 @@ const COMMANDS = new Map<string, (run: Run) => Promise<void>>([
   ["edit", editCommand],
   ["accept", triageCommand],
   ["dismiss", triageCommand],
+  ["defer", triageCommand],
   ["reset", triageCommand],
   ["apply", applyCommand],
   ["recur", recurCommand],

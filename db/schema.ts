@@ -3,7 +3,8 @@ import { integer, sqliteTable, text } from "void/schema-d1";
 
 const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 
-// One row per signal: something you put out that came back off the mark.
+// One row per signal: a claim or sign that something you put out was off.
+// Whether it really was is decided at triage.
 // tags is a JSON array stored as text.
 export const signals = sqliteTable("signals", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -16,11 +17,12 @@ export const signals = sqliteTable("signals", {
   context: text("context").notNull().default(""),
   tags: text("tags").notNull().default("[]"),
   status: text("status", {
-    enum: ["triage", "accepted", "applied", "dismissed"],
+    enum: ["triage", "pending", "accepted", "applied", "dismissed"],
   })
     .notNull()
     .default("triage"),
   statusNote: text("status_note").notNull().default(""),
+  questionUrl: text("question_url").notNull().default(""),
   appliedUrl: text("applied_url").notNull().default(""),
   appliedKind: text("applied_kind", {
     enum: ["check", "instruction", "procedure"],

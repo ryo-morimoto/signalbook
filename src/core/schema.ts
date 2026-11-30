@@ -11,7 +11,16 @@ export const SOURCES = [
   "self",
   "agent",
 ] as const;
-export const STATUSES = ["triage", "accepted", "applied", "dismissed"] as const;
+// triage: received, not yet judged. pending: can't tell yet whether it was off;
+// a brierbook question will settle it. accepted: it was off and could happen
+// again. applied: acted on. dismissed: it was not off, or not worth acting on.
+export const STATUSES = [
+  "triage",
+  "pending",
+  "accepted",
+  "applied",
+  "dismissed",
+] as const;
 export const KINDS = ["check", "instruction", "procedure"] as const;
 
 export const Source = z.enum(SOURCES, {
@@ -48,7 +57,8 @@ const isValidDate = (s: string): boolean => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
 
-// What came back off the mark, in one or two lines. Describe the work, not the person.
+// What was said or seen to be off, in one or two lines. A claim, not a verdict:
+// whether it really was off is decided at triage. Describe the work, not the person.
 const Summary = z
   .string({ error: "summary is required" })
   .trim()
@@ -104,18 +114,29 @@ export const SignalPatch = z.object({
 });
 export type SignalPatch = z.infer<typeof SignalPatch>;
 
-// accept: worth acting on. dismiss: not (a wrong critique, a one-off); needs a reason.
+// Triage decides whether the signal was really off.
+// accept: it was off, and the same miss could happen again.
+// dismiss: it was not off (a wrong critique), or a one-off; needs a reason.
+// defer: can't tell yet; needs the brierbook question that will settle it
+// (the critique treated as a prediction, checked later).
 // reset: back to triage.
+export const DECISIONS = ["accept", "dismiss", "defer", "reset"] as const;
+
 export const TriageInput = z
   .object({
-    decision: z.enum(["accept", "dismiss", "reset"], {
-      error: 'decision must be "accept", "dismiss" or "reset"',
+    decision: z.enum(DECISIONS, {
+      error: `decision must be one of ${DECISIONS.join(", ")}`,
     }),
     note: z.string().trim().default(""),
+    questionUrl: OptionalUrl.default(""),
   })
   .refine((t) => t.decision !== "dismiss" || t.note !== "", {
     error: "say why the signal is dismissed",
     path: ["note"],
+  })
+  .refine((t) => t.decision !== "defer" || t.questionUrl !== "", {
+    error: "link the brierbook question that will settle it",
+    path: ["questionUrl"],
   });
 export type TriageInput = z.infer<typeof TriageInput>;
 
@@ -171,6 +192,8 @@ export const Signal = z.object({
   tags: z.array(z.string()),
   status: Status,
   statusNote: z.string(),
+  // The brierbook question that will settle a pending signal.
+  questionUrl: z.string(),
   appliedUrl: z.string(),
   appliedKind: Kind.nullable(),
   appliedAt: z.string().nullable(),
@@ -210,6 +233,8 @@ export const Brief = z.object({
   ineffective: z.array(Signal),
   // Written but not yet sorted.
   triage: z.array(Signal),
+  // Can't tell yet; waiting on a brierbook question, oldest first.
+  pending: z.array(Signal),
   // Accepted but not yet acted on, oldest first.
   accepted: z.array(Signal),
   // Roots that recurred in the last `days` days, most recurrences first.

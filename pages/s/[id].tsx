@@ -3,72 +3,9 @@ import { useState } from "react";
 
 import { KINDS, SOURCES } from "../../src/core/schema";
 import type { Kind } from "../../src/core/schema";
+import { Judge } from "../../src/web/judge";
 import { Shell } from "../../src/web/shell";
 import type { Props } from "./[id].server";
-
-const Triage = ({ id, status }: { id: string; status: string }) => {
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const send = async (decision: "accept" | "dismiss" | "reset") => {
-    setBusy(true);
-    await action("/s/[id]?triage", {
-      method: "POST",
-      params: { id },
-      data: { decision, note },
-    });
-    setBusy(false);
-  };
-  const run = (decision: "accept" | "dismiss" | "reset") => {
-    send(decision).catch(() => {
-      setBusy(false);
-    });
-  };
-  return (
-    <section className="card">
-      <label htmlFor="triage-note">Note (required to dismiss)</label>
-      <input
-        id="triage-note"
-        value={note}
-        placeholder="why not: a wrong critique, a one-off, …"
-        onChange={(e) => {
-          setNote(e.target.value);
-        }}
-      />
-      <div className="row" style={{ marginTop: 10 }}>
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => {
-            run("accept");
-          }}
-        >
-          Act on it
-        </button>
-        <button
-          type="button"
-          disabled={busy || note.trim() === ""}
-          onClick={() => {
-            run("dismiss");
-          }}
-        >
-          Dismiss
-        </button>
-        {status !== "triage" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              run("reset");
-            }}
-          >
-            Back to triage
-          </button>
-        )}
-      </div>
-    </section>
-  );
-};
 
 const Apply = ({ id }: { id: string }) => {
   const [url, setUrl] = useState("");
@@ -162,7 +99,10 @@ export default function SignalPage({ s }: Props) {
       <h1>{s.summary}</h1>
       <div className="meta">
         {s.sourceUrl !== "" && <a href={s.sourceUrl}>where it was said</a>}
-        {s.artifactUrl !== "" && <a href={s.artifactUrl}>what was off</a>}
+        {s.artifactUrl !== "" && <a href={s.artifactUrl}>what it is about</a>}
+        {s.questionUrl !== "" && (
+          <a href={s.questionUrl}>the question that settles it</a>
+        )}
         {s.tags.map((t) => (
           <span className="tag" key={t}>
             {t}
@@ -196,14 +136,29 @@ export default function SignalPage({ s }: Props) {
 
       {isRoot ? (
         <>
-          <h2>Sort</h2>
-          <Triage id={id} status={s.status} />
-          <h2>Fix</h2>
-          <Apply id={id} />
+          <h2>Was it off?</h2>
+          <section className="card">
+            <Judge
+              canReset={s.status !== "triage"}
+              submit={async (decision, note, questionUrl) => {
+                await action("/s/[id]?triage", {
+                  method: "POST",
+                  params: { id },
+                  data: { decision, note, questionUrl },
+                });
+              }}
+            />
+          </section>
+          {(s.status === "accepted" || s.status === "applied") && (
+            <>
+              <h2>Fix</h2>
+              <Apply id={id} />
+            </>
+          )}
         </>
       ) : (
         <p className="note">
-          This is a recurrence. Sort and fix it on{" "}
+          This is a recurrence. Judge and fix it on{" "}
           <Link href={`/s/${s.recursOf}`}>#{s.recursOf}</Link>.
         </p>
       )}
@@ -246,7 +201,7 @@ export default function SignalPage({ s }: Props) {
             form.setData("sourceUrl", e.target.value);
           }}
         />
-        <label htmlFor="artifactUrl">What was off (URL)</label>
+        <label htmlFor="artifactUrl">What it is about (URL)</label>
         <input
           id="artifactUrl"
           name="artifactUrl"

@@ -1,7 +1,7 @@
 {
   "name": "signalbook",
   "short_name": "signalbook",
-  "description": "Catch the signals your work gets back. Act on them. See what recurs.",
+  "description": "Catch the feedback your work gets. Judge it. Fix the real misses. See what recurs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

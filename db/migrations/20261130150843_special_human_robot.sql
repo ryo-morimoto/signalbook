@@ -1,0 +1,1 @@
+ALTER TABLE `signals` ADD `question_url` text DEFAULT '' NOT NULL;

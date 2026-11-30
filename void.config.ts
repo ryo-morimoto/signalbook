@@ -12,7 +12,7 @@ export default defineConfig({
       {
         name: "description",
         content:
-          "Catch the signals your work gets back. Act on them. See what recurs.",
+          "Catch the feedback your work gets. Judge it. Fix the real misses. See what recurs.",
       },
     ],
     link: [

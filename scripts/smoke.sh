@@ -29,6 +29,15 @@ INEFF=$(curl -s -H "$A" $B/api/brief | node -pe "JSON.parse(require('fs').readFi
 expect "brief shows the ineffective fix" true "$INEFF"
 CHAIN=$(curl -s -H "$A" $B/api/signals/$ID2 | node -pe "JSON.parse(require('fs').readFileSync(0)).chain.length")
 expect "chain" 2 "$CHAIN"
+DID=$(curl -s -H "$A" -H "$J" -d '{"summary":"smoke: the review says this will not scale past 10k rows","source":"review","tags":["smoke","critic:someone"]}' $B/api/signals | field id)
+expect "defer without a question" 400 "$(code -H "$A" -H "$J" -d '{"decision":"defer"}' $B/api/signals/$DID/triage)"
+expect "defer" 200 "$(code -H "$A" -H "$J" -d '{"decision":"defer","questionUrl":"https://brierbook.example/q/7"}' $B/api/signals/$DID/triage)"
+PEND=$(curl -s -H "$A" $B/api/brief | node -pe "JSON.parse(require('fs').readFileSync(0)).pending.some(s=>s.id===$DID && s.questionUrl.endsWith('/q/7'))")
+expect "brief shows the pending signal with its question" true "$PEND"
+expect "settle it" 200 "$(code -H "$A" -H "$J" -d '{"decision":"dismiss","note":"settled by https://brierbook.example/q/7"}' $B/api/signals/$DID/triage)"
+KEPT=$(curl -s -H "$A" $B/api/signals/$DID | node -pe "JSON.parse(require('fs').readFileSync(0)).questionUrl")
+expect "the question link stays after settling" "https://brierbook.example/q/7" "$KEPT"
+curl -s -o /dev/null -X DELETE -H "$H" $B/api/signals/$DID
 expect "list status" 200 "$(code -H "$A" "$B/api/signals?status=applied")"
 expect "bad status" 400 "$(code -H "$A" "$B/api/signals?status=nope")"
 expect "export" 200 "$(code -H "$H" $B/api/export)"
@@ -63,6 +72,8 @@ node $C similar "flag that does not exist in docs" >/dev/null; expect "cli simil
 node $C ls --tag smoke >/dev/null; expect "cli ls" 0 $?
 node $C show $CID >/dev/null; expect "cli show" 0 $?
 node $C edit $CID --artifact https://example.com/docs >/dev/null; expect "cli edit" 0 $?
+node $C defer $CID https://brierbook.example/q/8 >/dev/null; expect "cli defer" 0 $?
+node $C defer $CID >/dev/null 2>&1; expect "cli defer without a question" 2 $?
 node $C accept $CID >/dev/null; expect "cli accept" 0 $?
 node $C apply $CID https://example.com/commit/3 --kind check >/dev/null; expect "cli apply" 0 $?
 node $C brief >/dev/null; expect "cli brief" 0 $?

@@ -1,7 +1,7 @@
 {
   "name": "signalbook",
   "version": "0.1.0",
-  "description": "Lets your agent record the feedback your work gets back, propose the strongest fix, and show you in a weekly review which fixes did not hold.",
+  "description": "Lets your agent record the feedback your work gets back, help you judge whether it was really off, propose the strongest fix, and show you in a weekly review which fixes did not hold.",
   "author": { "name": "Ryo Morimoto" },
   "homepage": "https://github.com/ryo-morimoto/signalbook",
   "repository": "https://github.com/ryo-morimoto/signalbook",
