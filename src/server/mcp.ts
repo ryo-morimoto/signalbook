@@ -37,7 +37,7 @@ Describe the work, never the person ("the review says the retry loop swallows th
 When the user mentions feedback, a critique, a correction, a mistake, "next time" or "again":
 1. Ask in one line whether to record it, unless they already asked you to.
 2. Call similar_signals with the gist. If one reads like the same miss, ask "is this a recurrence of #N?".
-3. Call add_signal: summary (what was said or seen to be off, one or two lines), source, sourceUrl (where it was said), artifactUrl (what it is about), context. If it recurs, call link_recurrence.
+3. Call add_signal: summary (what was said or seen to be off, one or two lines), source, sourceUrl (where it was said), artifactUrl (what it is about), context. If it recurs, call link_recurrence; a recurrence takes the judgment and fix of the first signal of its chain, so do not judge it on its own.
 4. Help the user judge it (triage_signal):
    - accept: it was off, and the same miss could happen again.
    - dismiss, with the reason: it was not off (a wrong critique), or a one-off fixed on the spot.
