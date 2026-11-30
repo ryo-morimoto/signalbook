@@ -53,10 +53,21 @@ main {
   text-decoration: none;
   letter-spacing: 0.01em;
 }
-.bar nav a {
+.bar nav {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.bar nav a,
+.bar nav button.link {
   color: var(--muted);
   text-decoration: none;
   font-size: 0.9rem;
+}
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
 }
 h1 {
   font-size: 1.25rem;

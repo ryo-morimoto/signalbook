@@ -14,7 +14,11 @@
     "fix": "ultracite fix"
   },
   "dependencies": {
+    "@better-auth/mcp": "^1.7.29",
+    "@better-auth/oauth-provider": "^1.7.29",
+    "@better-auth/passkey": "^1.7.29",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-auth": "^1.7.29",
     "hono": "^4.11.9",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -30,6 +34,7 @@
     "oxc-transform-react": ">=0.152.0 <0.157.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.96.0",
+    "playwright-core": "^1.65.1",
     "tsrs": "^7.1.0-beta.tsrs6",
     "typescript": "^7.0.2",
     "ultracite": "^8.3.2",
