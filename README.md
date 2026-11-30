@@ -89,6 +89,8 @@ npx vp dev --port 5299
 npm run check            # Ultracite (oxlint + oxfmt) with @cloudflare/oxlint-config
 npm test                 # unit tests (src/core)
 ./scripts/smoke.sh       # REST, MCP, CLI and web against the dev server
+claude plugin validate ./plugin && claude plugin validate .
+./scripts/e2e-plugin.sh  # Claude Code (Haiku) with the plugin; checks what it recorded. Clears the local book.
 ```
 
 ## License

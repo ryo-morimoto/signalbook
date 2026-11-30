@@ -24,7 +24,7 @@ For work signals, keep confidential details out of the summary: describe the sha
    - `artifactUrl`: what it is about (the PR, the doc, the post).
    - `context`: the repo, the issue, the situation.
    - `tags`: `repo:<name>`, `topic:<area>`, `critic:<who>` when useful.
-4. If it is a recurrence, call `link_recurrence` with `of` set to the earlier signal.
+4. If it is a recurrence, call `link_recurrence` with `of` set to the earlier signal. A recurrence takes the judgment and the fix of the first signal of its chain: do not judge it on its own. If that first signal was already applied, the fix did not hold (see Fix).
 
 ## Judge
 
