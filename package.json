@@ -1,0 +1,49 @@
+{
+  "name": "signalbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "postinstall": "void prepare",
+    "test": "vp test run",
+    "build:cli": "esbuild cli/src/main.ts --bundle --platform=node --format=esm --target=node20 --banner:js=\"#!/usr/bin/env node\" --outfile=cli/dist/signalbook.mjs",
+    "deploy": "void deploy",
+    "check": "ultracite check",
+    "fix": "ultracite fix"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^4.11.9",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.2.0",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@void/react": "1.12.2",
+    "esbuild": "0.28.2",
+    "oxc-transform-react": ">=0.152.0 <0.157.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.96.0",
+    "tsrs": "^7.1.0-beta.tsrs6",
+    "typescript": "^7.0.2",
+    "ultracite": "^8.3.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
+    "void": "1.12.2"
+  },
+  "overrides": {
+    "vite": "$vite"
+  },
+  "allowScripts": {
+    "workerd@1.20261123.1": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.18.20": true
+  }
+}
