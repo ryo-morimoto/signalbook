@@ -1,0 +1,13 @@
+{
+  "name": "signalbook",
+  "description": "Agent-native book of error signals: catch what your work gets back, act on it, see what recurs.",
+  "owner": { "name": "ryo-morimoto" },
+  "plugins": [
+    {
+      "name": "signalbook",
+      "description": "Lets your agent record the feedback your work gets back, propose the strongest fix, and show you in a weekly review which fixes did not hold.",
+      "source": "./plugin",
+      "category": "productivity"
+    }
+  ]
+}
