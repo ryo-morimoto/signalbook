@@ -2,8 +2,7 @@
   "mcpServers": {
     "signalbook": {
       "type": "http",
-      "url": "${SIGNALBOOK_URL}/mcp",
-      "headers": { "Authorization": "Bearer ${SIGNALBOOK_AGENT_TOKEN}" }
+      "url": "${user_config.url}/mcp"
     }
   }
 }

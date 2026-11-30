@@ -1,43 +1,119 @@
+// Who is calling, as glue over Better Auth: the session cookie (the owner in the browser),
+// an OAuth access token verified in-process, or an optional static token for CI.
+import { createResourceServerChallenge } from "@better-auth/oauth-provider";
+import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
+import { APIError, isAPIError } from "better-auth/api";
+import { createAuthClient } from "better-auth/client";
+import { constantTimeEqual } from "better-auth/crypto";
+import { createDpopReplayStore } from "better-auth/oauth2";
 import type { CloudContext } from "void";
+import { getAuth, getUser } from "void/auth";
 import { env } from "void/env";
 
-export type Role = "human" | "agent";
+import { SIGNALS_SCOPE, resourcesFor, roleForScope } from "../core/auth";
+import type { Role } from "../core/auth";
 
-// Constant-time comparison: the work does not depend on where the strings differ.
-const safeEqual = (a: string, b: string): boolean => {
-  if (!a || !b) {
-    return false;
-  }
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = Math.abs(x.length - y.length);
-  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
-    diff += Math.abs((x[i] ?? 0) - (y[i] ?? 0));
-  }
-  return diff === 0;
+export type { Role } from "../core/auth";
+
+// Set by the auth middleware for /api/* requests, read by the routes.
+const roles = new WeakMap<Request, Role>();
+
+export const roleOf = (c: CloudContext): Role | null =>
+  roles.get(c.req.raw) ?? null;
+
+export const setRole = (c: CloudContext, role: Role): void => {
+  roles.set(c.req.raw, role);
 };
 
-// Who is calling: a bearer token decides human or agent; Basic auth (the browser) is the human.
-export const roleOf = (c: CloudContext): Role | null => {
-  const h = c.req.header("authorization") ?? "";
-  if (h.startsWith("Bearer ")) {
-    const t = h.slice(7).trim();
-    if (safeEqual(t, env.SIGNALBOOK_TOKEN)) {
-      return "human";
-    }
-    if (safeEqual(t, env.SIGNALBOOK_AGENT_TOKEN)) {
-      return "agent";
-    }
+export const resourcesOf = (c: CloudContext) =>
+  resourcesFor(new URL(c.req.url).origin);
+
+const matches = (token: string, expected: string | undefined): boolean =>
+  expected !== undefined &&
+  expected !== "" &&
+  constantTimeEqual(token, expected);
+
+// SIGNALBOOK_TOKEN / SIGNALBOOK_AGENT_TOKEN, when set (CI and tests only).
+export const staticRole = (c: CloudContext): Role | null => {
+  const header = c.req.header("authorization") ?? "";
+  if (!header.startsWith("Bearer ")) {
     return null;
   }
-  if (h.startsWith("Basic ")) {
-    try {
-      const decoded = atob(h.slice(6).trim());
-      const password = decoded.slice(decoded.indexOf(":") + 1);
-      return safeEqual(password, env.BASIC_AUTH_PASSWORD) ? "human" : null;
-    } catch {
-      return null;
-    }
+  const token = header.slice("Bearer ".length).trim();
+  if (matches(token, env.SIGNALBOOK_TOKEN)) {
+    return "human";
   }
-  return null;
+  return matches(token, env.SIGNALBOOK_AGENT_TOKEN) ? "agent" : null;
+};
+
+// A 401 or 403 with the RFC 6750 challenge Better Auth builds for the REST resource.
+const challenge = (c: CloudContext, error: APIError): Response => {
+  const { api } = resourcesOf(c);
+  const built = createResourceServerChallenge(error, api.identifier, {
+    request: c.req.raw,
+  });
+  const forbidden = (built?.statusCode ?? error.statusCode) === 403;
+  return c.json(
+    { error: forbidden ? "insufficient scope" : "unauthorized" },
+    forbidden ? 403 : 401,
+    Object.fromEntries(new Headers(built?.headers))
+  );
+};
+
+// Either who is calling, or the response that refuses the request.
+export type Authenticated =
+  | { ok: true; role: Role }
+  | { ok: false; response: Response };
+
+const refused = (response: Response): Authenticated => ({
+  ok: false,
+  response,
+});
+
+// Tokens for /api (the CLI) or /mcp (MCP clients) are both accepted; the scope decides the role.
+const verifyAccessToken = async (c: CloudContext): Promise<Authenticated> => {
+  const auth = getAuth(c);
+  const { api, mcp } = resourcesOf(c);
+  const resourceServer = createAuthClient({
+    plugins: [oauthProviderResourceClient(auth)],
+  });
+  try {
+    const claims = await resourceServer.verifyAccessTokenRequest(c.req.raw, {
+      verifyOptions: {
+        audience: [api.identifier, mcp.identifier],
+        typ: "at+jwt",
+        requiredClaims: ["azp"],
+      },
+      requiredScopes: [SIGNALS_SCOPE],
+      dpop: { replayStore: createDpopReplayStore(await auth.$context) },
+    });
+    return { ok: true, role: roleForScope(claims.scope) };
+  } catch (error) {
+    if (isAPIError(error)) {
+      return refused(challenge(c, error));
+    }
+    throw error;
+  }
+};
+
+// The role for a REST request, or the response that refuses it.
+export const authenticateApi = async (
+  c: CloudContext
+): Promise<Authenticated> => {
+  const fixed = staticRole(c);
+  if (fixed !== null) {
+    return { ok: true, role: fixed };
+  }
+  if (c.req.header("authorization") !== undefined) {
+    return await verifyAccessToken(c);
+  }
+  if (getUser() !== null) {
+    return { ok: true, role: "human" };
+  }
+  return refused(
+    challenge(
+      c,
+      new APIError("UNAUTHORIZED", { message: "authentication required" })
+    )
+  );
 };

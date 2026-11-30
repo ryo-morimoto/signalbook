@@ -1,10 +1,10 @@
 import { defineEnv, string } from "void/env";
 
+// Static bearer tokens for CI and tests. People and agents sign in with Better Auth instead
+// (passkey for the web, OAuth for MCP clients and the CLI), so both are optional.
 export default defineEnv({
-  // Full access: the human's CLI.
-  SIGNALBOOK_TOKEN: string(),
-  // Everything except deleting a signal: agents (CLI and MCP).
-  SIGNALBOOK_AGENT_TOKEN: string(),
-  // Browser and PWA (user name is ignored).
-  BASIC_AUTH_PASSWORD: string(),
+  // Acts as the human: may also delete signals.
+  SIGNALBOOK_TOKEN: string().optional(),
+  // Acts as an agent: everything except deleting a signal.
+  SIGNALBOOK_AGENT_TOKEN: string().optional(),
 });

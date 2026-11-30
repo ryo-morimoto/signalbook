@@ -42,9 +42,11 @@ expect "list status" 200 "$(code -H "$A" "$B/api/signals?status=applied")"
 expect "bad status" 400 "$(code -H "$A" "$B/api/signals?status=nope")"
 expect "export" 200 "$(code -H "$H" $B/api/export)"
 expect "schema" 200 "$(code -H "$A" $B/api/schema.json)"
-expect "basic auth" 200 "$(code -u me:dev "$B/api/signals?tag=smoke")"
-expect "web home" 200 "$(code -u me:dev $B/)"
-expect "web signal" 200 "$(code -u me:dev $B/s/$ID)"
+expect "human token list by tag" 200 "$(code -H "$H" "$B/api/signals?tag=smoke")"
+expect "bad bearer token" 401 "$(code -H "Authorization: Bearer nope" $B/api/signals)"
+expect "page redirects to sign-in" 302 "$(code $B/)"
+expect "signal page redirects to sign-in" 302 "$(code $B/s/$ID)"
+expect "sign-in page is open" 200 "$(code $B/sign-in)"
 expect "agent delete forbidden" 403 "$(code -X DELETE -H "$A" $B/api/signals/$ID)"
 expect "human delete" 204 "$(code -X DELETE -H "$H" $B/api/signals/$ID2)"
 expect "human delete" 204 "$(code -X DELETE -H "$H" $B/api/signals/$ID)"
@@ -61,6 +63,17 @@ expect "mcp dismiss without a reason is a tool error" true "$ERR"
 BR=$(mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"brief","arguments":{}}}' | node -pe 'Array.isArray(JSON.parse(require("fs").readFileSync(0)).result.structuredContent.triage)')
 expect "mcp brief" true "$BR"
 expect "mcp no auth" 401 "$(code -H "$M" -H "$J" -d '{}' $B/mcp)"
+CHAL=$(curl -s -o /dev/null -D - -H "$M" -H "$J" -d '{}' $B/mcp | grep -i '^www-authenticate' | grep -c 'resource_metadata')
+expect "mcp 401 links the resource metadata" 1 "$CHAL"
+# OAuth discovery (RFC 9728, RFC 8414) and dynamic client registration (RFC 7591), all Better Auth's
+expect "resource metadata for /mcp" 200 "$(code $B/.well-known/oauth-protected-resource/mcp)"
+expect "resource metadata for /api" 200 "$(code $B/.well-known/oauth-protected-resource/api)"
+AS=$(curl -s $B/.well-known/oauth-authorization-server/api/auth)
+expect "authorization server has registration" true "$(echo "$AS" | node -pe "'registration_endpoint' in JSON.parse(require('fs').readFileSync(0))")"
+expect "authorization server has device flow" true "$(echo "$AS" | node -pe "'device_authorization_endpoint' in JSON.parse(require('fs').readFileSync(0))")"
+REG=$(echo "$AS" | node -pe "JSON.parse(require('fs').readFileSync(0)).registration_endpoint")
+CLIENT=$(curl -s -H "$J" -d '{"client_name":"smoke","redirect_uris":["http://127.0.0.1:9/cb"],"token_endpoint_auth_method":"none","grant_types":["authorization_code"]}' "$REG" | node -pe "JSON.parse(require('fs').readFileSync(0)).client_id ?? ''")
+expect "dynamic client registration" yes "$([ -n "$CLIENT" ] && echo yes || echo no)"
 curl -s -o /dev/null -X DELETE -H "$H" $B/api/signals/$MID
 # CLI
 npm run -s build:cli >/dev/null 2>&1 || { echo "FAIL build:cli"; fail=1; }
@@ -82,4 +95,8 @@ node $C dismiss $CID >/dev/null 2>&1; expect "cli dismiss without a reason" 2 $?
 SIGNALBOOK_TOKEN=dev-agent node $C rm $CID >/dev/null 2>&1; expect "cli agent rm forbidden" 2 $?
 node $C show 99999 >/dev/null 2>&1; expect "cli missing" 3 $?
 node $C rm $CID >/dev/null; expect "cli rm" 0 $?
+EMPTY=$(mktemp -d)
+env -u SIGNALBOOK_TOKEN XDG_CONFIG_HOME=$EMPTY node $C ls >/dev/null 2>&1; expect "cli not signed in" 1 $?
+XDG_CONFIG_HOME=$EMPTY node $C logout >/dev/null 2>&1; expect "cli logout" 0 $?
+rm -rf "$EMPTY"
 exit $fail

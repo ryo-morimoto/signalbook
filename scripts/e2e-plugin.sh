@@ -6,16 +6,21 @@ set -u
 B=${SIGNALBOOK_URL:-http://localhost:5299}
 MODEL=${E2E_MODEL:-haiku}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-export SIGNALBOOK_URL=$B SIGNALBOOK_AGENT_TOKEN=dev-agent
 A='Authorization: Bearer dev-agent'; H='Authorization: Bearer dev-human'
 fail=0
+WORK=$(mktemp -d)
 expect() { # name expected actual
   if [ "$2" = "$3" ]; then echo "ok   $1 ($3)"; else echo "FAIL $1 (want $2, got $3)"; fail=1; fi
 }
-WORK=$(mktemp -d)
+# The plugin's own MCP server signs in with OAuth in a browser; here a static agent token
+# stands in for it (--strict-mcp-config), so only the skills come from the plugin.
+cat > "$WORK/mcp.json" <<JSON
+{"mcpServers":{"signalbook":{"type":"http","url":"$B/mcp","headers":{"Authorization":"Bearer dev-agent"}}}}
+JSON
 ask() { # prompt
   (cd "$WORK" && timeout 300 claude -p --model "$MODEL" --plugin-dir "$ROOT/plugin" \
-    --allowedTools "mcp__plugin_signalbook_signalbook__*" -- "$1" >/dev/null 2>&1)
+    --strict-mcp-config --mcp-config "$WORK/mcp.json" \
+    --allowedTools "mcp__signalbook__*" -- "$1" >/dev/null 2>&1)
 }
 newest() { # field of the newest signal
   curl -s -H "$A" "$B/api/signals?limit=1" | node -pe "JSON.parse(require('fs').readFileSync(0))[0]?.$1"
