@@ -1,0 +1,29 @@
+{
+  "name": "signalbook",
+  "version": "0.1.0",
+  "description": "Agent-native book of error signals: catch what your work gets back, act on it, see what recurs.",
+  "keywords": [
+    "agent",
+    "cli",
+    "feedback",
+    "mcp",
+    "retrospective",
+    "signals"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ryo-morimoto/signalbook.git",
+    "directory": "cli"
+  },
+  "bin": {
+    "signalbook": "dist/signalbook.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}
