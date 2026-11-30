@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { CliConfig, resourcesFor, roleForScope } from "./auth";
 import {
   ApplyInput,
   NewSignal,
@@ -245,5 +246,27 @@ describe("similarity", () => {
       { id: 3, summary: "timeout missing in the retry", tags: [] },
     ]);
     expect(ranked.map((r) => r.id)).toEqual([3, 1]);
+  });
+});
+
+describe("auth", () => {
+  it("only a token with the delete scope acts for the human", () => {
+    expect(roleForScope("signals delete offline_access")).toBe("human");
+    expect(roleForScope("signals offline_access")).toBe("agent");
+    expect(roleForScope(undefined)).toBe("agent");
+  });
+
+  it("keeps delete out of MCP tokens", () => {
+    const { mcp, api } = resourcesFor("https://s.example");
+    expect(mcp.identifier).toBe("https://s.example/mcp");
+    expect(mcp.allowedScopes).not.toContain("delete");
+    expect(api.allowedScopes).toContain("delete");
+  });
+
+  it("reads the CLI config file", () => {
+    expect(CliConfig.parse({ url: "https://s.example", expiresAt: 1 })).toEqual(
+      { url: "https://s.example", expiresAt: 1 }
+    );
+    expect(CliConfig.safeParse({ expiresAt: "soon" }).success).toBe(false);
   });
 });
